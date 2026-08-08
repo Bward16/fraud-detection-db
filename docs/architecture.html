@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fraud-detection-db — Alembic &amp; Architecture Reference</title>
+<style>
+  :root {
+    --bg: #f6f3ea;
+    --bg-grid: rgba(20, 49, 77, 0.05);
+    --surface: #ffffff;
+    --surface-2: #efe9d8;
+    --ink: #14314d;
+    --ink-dim: #5b7186;
+    --line: #b9c9d6;
+    --line-strong: #14314d;
+    --accent: #b5501f;
+    --accent-ink: #ffffff;
+    --accent-2: #2f7d54;
+    --shadow: 0 1px 0 rgba(20, 49, 77, 0.08);
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+    --sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d2137;
+      --bg-grid: rgba(140, 195, 230, 0.06);
+      --surface: #123152;
+      --surface-2: #0f2a47;
+      --ink: #eaf3fb;
+      --ink-dim: #8fadc4;
+      --line: #2f5a7d;
+      --line-strong: #6fb3dd;
+      --accent: #ffb454;
+      --accent-ink: #1b2a35;
+      --accent-2: #6fcf97;
+      --shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #0d2137;
+    --bg-grid: rgba(140, 195, 230, 0.06);
+    --surface: #123152;
+    --surface-2: #0f2a47;
+    --ink: #eaf3fb;
+    --ink-dim: #8fadc4;
+    --line: #2f5a7d;
+    --line-strong: #6fb3dd;
+    --accent: #ffb454;
+    --accent-ink: #1b2a35;
+    --accent-2: #6fcf97;
+    --shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  :root[data-theme="light"] {
+    --bg: #f6f3ea;
+    --bg-grid: rgba(20, 49, 77, 0.05);
+    --surface: #ffffff;
+    --surface-2: #efe9d8;
+    --ink: #14314d;
+    --ink-dim: #5b7186;
+    --line: #b9c9d6;
+    --line-strong: #14314d;
+    --accent: #b5501f;
+    --accent-ink: #ffffff;
+    --accent-2: #2f7d54;
+    --shadow: 0 1px 0 rgba(20, 49, 77, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background:
+      linear-gradient(var(--bg-grid) 1px, transparent 1px) 0 0 / 28px 28px,
+      linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px) 0 0 / 28px 28px,
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection { background: var(--accent); color: var(--accent-ink); }
+
+  a { color: var(--accent-2); }
+
+  .sheet {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px 96px;
+  }
+
+  /* ---- title block ---- */
+  .titleblock {
+    border: 1.5px solid var(--line-strong);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0;
+  }
+  .titleblock .main {
+    padding: 22px 24px;
+    border-right: 1px solid var(--line);
+  }
+  .titleblock .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 10px;
+  }
+  .titleblock h1 {
+    font-family: var(--mono);
+    font-size: clamp(22px, 3.4vw, 30px);
+    font-weight: 700;
+    margin: 0 0 8px;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  .titleblock p {
+    margin: 0;
+    color: var(--ink-dim);
+    max-width: 56ch;
+    font-size: 14.5px;
+  }
+  .titleblock .meta {
+    padding: 22px 20px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-dim);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    justify-content: center;
+    min-width: 148px;
+  }
+  .titleblock .meta div span {
+    display: block;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-dim);
+    opacity: 0.75;
+    font-size: 9.5px;
+    margin-bottom: 2px;
+  }
+  .titleblock .meta div strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* ---- sections ---- */
+  section { margin-top: 52px; }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    border-bottom: 1.5px solid var(--line-strong);
+    padding-bottom: 8px;
+    margin-bottom: 20px;
+  }
+  .section-num {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 1px 6px;
+  }
+  .section-head h2 {
+    font-family: var(--mono);
+    font-size: 17px;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  p.lede { font-size: 15.5px; max-width: 68ch; }
+  p.lede + p.lede { margin-top: 12px; }
+
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    padding: 12px 16px;
+    margin: 18px 0;
+    font-size: 14px;
+    color: var(--ink-dim);
+  }
+  .callout strong { color: var(--ink); }
+
+  /* ---- plate (diagram container) ---- */
+  .plate {
+    position: relative;
+    border: 1.5px solid var(--line-strong);
+    background: var(--surface);
+    padding: 30px 24px 22px;
+    margin: 22px 0;
+  }
+  .plate::before, .plate::after,
+  .plate .tick-br, .plate .tick-bl {
+    content: "";
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-color: var(--line-strong);
+  }
+  .plate::before { top: -1.5px; left: -1.5px; border-top: 1.5px solid; border-left: 1.5px solid; }
+  .plate::after { top: -1.5px; right: -1.5px; border-top: 1.5px solid; border-right: 1.5px solid; }
+  .plate .tick-bl { bottom: -1.5px; left: -1.5px; border-bottom: 1.5px solid; border-left: 1.5px solid; }
+  .plate .tick-br { bottom: -1.5px; right: -1.5px; border-bottom: 1.5px solid; border-right: 1.5px solid; }
+  .plate-caption {
+    position: absolute;
+    top: -10px;
+    left: 20px;
+    background: var(--surface);
+    padding: 0 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+
+  /* ---- migration chain diagram ---- */
+  .chain {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .rev-card {
+    flex: 0 0 auto;
+    width: 210px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    padding: 12px 14px;
+  }
+  .rev-card .tag {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+  .rev-card code {
+    display: block;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink);
+    margin: 4px 0 6px;
+  }
+  .rev-card .name { font-weight: 600; font-size: 13.5px; }
+  .rev-card .how {
+    display: inline-block;
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 6px;
+    border: 1px solid var(--line);
+    color: var(--ink-dim);
+  }
+  .connector {
+    flex: 0 0 auto;
+    width: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .connector::before {
+    content: "";
+    width: 100%;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, var(--line-strong) 0 6px, transparent 6px 10px);
+  }
+  .connector::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    width: 0; height: 0;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    border-left: 6px solid var(--line-strong);
+  }
+  .connector .lbl {
+    position: absolute;
+    top: -16px;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--ink-dim);
+    white-space: nowrap;
+  }
+  .head-flag {
+    flex: 0 0 auto;
+    align-self: center;
+    margin-left: 14px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--accent-2);
+    border: 1px solid var(--accent-2);
+    padding: 3px 8px;
+    white-space: nowrap;
+  }
+  .version-table {
+    margin-top: 16px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-dim);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .version-table .box {
+    border: 1px dashed var(--line);
+    padding: 4px 10px;
+    color: var(--ink);
+  }
+
+  /* ---- autogenerate flow ---- */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-wrap: wrap;
+    row-gap: 20px;
+  }
+  .flow-step {
+    flex: 1 1 150px;
+    min-width: 130px;
+    text-align: center;
+    padding: 10px 8px;
+  }
+  .flow-step .icon-box {
+    border: 1px solid var(--line-strong);
+    background: var(--surface-2);
+    padding: 10px 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .flow-step .cap {
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--ink-dim);
+  }
+  .flow-arrow {
+    flex: 0 0 28px;
+    text-align: center;
+    color: var(--line-strong);
+    font-family: var(--mono);
+  }
+
+  /* ---- layer stack ---- */
+  .stack { display: flex; flex-direction: column-reverse; gap: 2px; }
+  .layer {
+    display: grid;
+    grid-template-columns: 34px 190px 1fr;
+    gap: 14px;
+    align-items: center;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 12px 14px;
+  }
+  .layer .num {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    border-right: 1px solid var(--line);
+    text-align: center;
+  }
+  .layer .name {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .layer .name small {
+    display: block;
+    font-family: var(--sans);
+    font-weight: 400;
+    color: var(--ink-dim);
+    font-size: 11.5px;
+    margin-top: 2px;
+  }
+  .layer .desc { font-size: 13px; color: var(--ink-dim); }
+  .layer .desc code { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+  .layer-connector {
+    height: 14px;
+    margin-left: 17px;
+    width: 1px;
+    background: repeating-linear-gradient(0deg, var(--line-strong) 0 4px, transparent 4px 7px);
+  }
+
+  /* ---- pipeline diagram ---- */
+  .pipeline {
+    display: flex;
+    align-items: stretch;
+    overflow-x: auto;
+    gap: 0;
+    padding-bottom: 6px;
+  }
+  .pipe-node {
+    flex: 0 0 auto;
+    width: 156px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-2);
+    padding: 12px;
+  }
+  .pipe-node .kind {
+    font-family: var(--mono);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+  .pipe-node .label {
+    font-weight: 600;
+    font-size: 13px;
+    margin-top: 4px;
+  }
+  .pipe-node .sub {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-dim);
+    margin-top: 4px;
+  }
+  .pipe-arrow {
+    flex: 0 0 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--line-strong);
+  }
+
+  /* ---- reference table ---- */
+  table.ref {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.ref th {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-dim);
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1.5px solid var(--line-strong);
+  }
+  table.ref td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  table.ref td code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--surface-2);
+    padding: 1px 5px;
+  }
+  table.ref tr:last-child td { border-bottom: none; }
+  .table-wrap { overflow-x: auto; }
+
+  /* ---- command cheatsheet ---- */
+  .cmd-list { display: flex; flex-direction: column; gap: 10px; }
+  .cmd {
+    display: grid;
+    grid-template-columns: minmax(220px, 320px) 1fr;
+    gap: 14px;
+    align-items: baseline;
+    padding: 8px 0;
+    border-bottom: 1px dotted var(--line);
+  }
+  .cmd:last-child { border-bottom: none; }
+  .cmd code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--surface-2);
+    padding: 3px 8px;
+    border: 1px solid var(--line);
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+  .cmd .what { font-size: 13px; color: var(--ink-dim); }
+
+  footer {
+    margin-top: 60px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-dim);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media (max-width: 560px) {
+    .titleblock { grid-template-columns: 1fr; }
+    .titleblock .main { border-right: none; border-bottom: 1px solid var(--line); }
+    .layer { grid-template-columns: 28px 1fr; }
+    .layer .desc { grid-column: 1 / -1; }
+    .cmd { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+
+  <div class="titleblock">
+    <div class="main">
+      <p class="eyebrow">Technical reference — fraud-detection-db</p>
+      <h1>Alembic &amp; the database's software architecture</h1>
+      <p>What Alembic actually does, and how it fits into the layers that make up this project's data layer — from the Postgres container up to the SQL views a client would query.</p>
+    </div>
+    <div class="meta">
+      <div><span>Stack</span><strong>Postgres · SQLAlchemy · Alembic</strong></div>
+      <div><span>Migrations</span><strong>2 applied, HEAD current</strong></div>
+      <div><span>Scope</span><strong>Schema + detection logic</strong></div>
+    </div>
+  </div>
+
+  <section>
+    <div class="section-head">
+      <span class="section-num">1</span>
+      <h2>What Alembic is</h2>
+    </div>
+    <p class="lede">Alembic is SQLAlchemy's migration tool. The problem it solves: a schema can't just be hand-edited in whatever database happens to be open — every environment that runs this project (your laptop, a teammate's laptop, CI) needs to arrive at the <em>same</em> schema, in the same order, with a record of how it got there.</p>
+    <p class="lede">It does that with two ideas. First, every schema change is a small Python file with an <code style="font-family:var(--mono)">upgrade()</code> and a <code style="font-family:var(--mono)">downgrade()</code> — apply the change, or exactly reverse it. Second, each file declares a <code style="font-family:var(--mono)">down_revision</code>, the id of the file it builds on — chaining every migration ever written into one ordered history, instead of a folder of files with no defined sequence.</p>
+
+    <div class="plate">
+      <span class="plate-caption">Fig. 1 — this repo's migration chain</span>
+      <div class="tick-bl"></div><div class="tick-br"></div>
+      <div class="chain">
+        <div class="rev-card">
+          <span class="tag">Revision</span>
+          <code>2a13ac44aa4c</code>
+          <div class="name">initial schema</div>
+          <span class="how">autogenerated</span>
+        </div>
+        <div class="connector"><span class="lbl">down_revision</span></div>
+        <div class="rev-card">
+          <span class="tag">Revision</span>
+          <code>c34f4b0452dc</code>
+          <div class="name">detection views</div>
+          <span class="how">hand-written</span>
+        </div>
+        <div class="head-flag">← HEAD</div>
+      </div>
+      <div class="version-table">
+        tracked in&nbsp;<span class="box">alembic_version</span>&nbsp;— a one-row table Alembic keeps inside Postgres itself, so the database always knows exactly which revision it's at.
+      </div>
+    </div>
+
+    <div class="callout"><strong>Why two migrations, not one.</strong> The first is autogenerated straight from <code style="font-family:var(--mono)">app/models.py</code> — 7 tables and their indexes. The second, the detection views, was written by hand. That split isn't arbitrary — see §2.</div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <span class="section-num">2</span>
+      <h2>How autogenerate works — and where it stops</h2>
+    </div>
+    <p class="lede"><code style="font-family:var(--mono)">alembic revision --autogenerate</code> connects to the live database, inspects its actual schema, and diffs that against <code style="font-family:var(--mono)">Base.metadata</code> — the shape declared by the SQLAlchemy models. Whatever's missing on one side becomes a drafted migration.</p>
+
+    <div class="plate">
+      <span class="plate-caption">Fig. 2 — autogenerate diff</span>
+      <div class="tick-bl"></div><div class="tick-br"></div>
+      <div class="flow">
+        <div class="flow-step"><div class="icon-box">models.py</div><div class="cap">declared shape</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="icon-box">diff</div><div class="cap">vs. live DB schema</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="icon-box">draft .py</div><div class="cap">op.create_table(…)</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="icon-box">review</div><div class="cap">by hand</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="icon-box">upgrade head</div><div class="cap">applied</div></div>
+      </div>
+    </div>
+
+    <p class="lede">That diff only covers what a SQLAlchemy model can express — tables, columns, indexes, constraints. Views, functions, and triggers aren't modeled in Python here, so they're invisible to the differ. That's why <code style="font-family:var(--mono)">detection views</code> is a plain <code style="font-family:var(--mono)">op.execute()</code> of <code style="font-family:var(--mono)">sql/detection_views.sql</code> instead of an autogenerated file — Alembic still tracks and orders it, it just didn't write it.</p>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <span class="section-num">3</span>
+      <h2>The project's layers</h2>
+    </div>
+    <p class="lede">Six layers, each one only talking to the layer directly below it. Nothing above the data-access layer opens its own database connection — everything routes through <code style="font-family:var(--mono)">app/db.py</code>.</p>
+
+    <div class="stack">
+      <div class="layer">
+        <div class="num">6</div>
+        <div class="name">Consumers<small>who reads the data</small></div>
+        <div class="desc"><code>psql</code>, a BI tool, or a future API — queries the views in layer 5 directly. Nothing here writes.</div>
+      </div>
+      <div class="layer-connector"></div>
+      <div class="layer">
+        <div class="num">5</div>
+        <div class="name">Detection logic<small>sql/detection_views.sql</small></div>
+        <div class="desc">Fraud-flagging rules as SQL views — <code>v_card_velocity</code>, <code>v_amount_anomalies</code>, <code>v_flagged_transactions</code>, <code>v_daily_fraud_rate_by_category</code>. Computed on read, not stored.</div>
+      </div>
+      <div class="layer-connector"></div>
+      <div class="layer">
+        <div class="num">4</div>
+        <div class="name">Pipeline / ETL<small>scripts/</small></div>
+        <div class="desc">One-shot batch jobs: <code>download_dataset.py</code>, <code>load_data.py</code>, <code>generate_sample_data.py</code>. Run on demand, not services.</div>
+      </div>
+      <div class="layer-connector"></div>
+      <div class="layer">
+        <div class="num">3</div>
+        <div class="name">Data access<small>app/db.py, app/config.py</small></div>
+        <div class="desc">One engine, one <code>SessionLocal</code> factory, one place <code>DATABASE_URL</code> is read from. Every other layer imports from here.</div>
+      </div>
+      <div class="layer-connector"></div>
+      <div class="layer">
+        <div class="num">2</div>
+        <div class="name">Schema<small>app/models.py + alembic/</small></div>
+        <div class="desc">Models declare the desired shape; the migration chain (§1) is the recorded, ordered history of how the live database got there.</div>
+      </div>
+      <div class="layer-connector"></div>
+      <div class="layer">
+        <div class="num">1</div>
+        <div class="name">Infrastructure<small>docker-compose.yml</small></div>
+        <div class="desc">A single <code>postgres:16</code> container, reachable at <code>localhost:5432</code>, with a named volume so data survives a restart.</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <span class="section-num">4</span>
+      <h2>Data flow, start to finish</h2>
+    </div>
+    <p class="lede">The layer stack above is static structure. This is what actually moves through it when you load the dataset.</p>
+
+    <div class="plate">
+      <span class="plate-caption">Fig. 3 — load path</span>
+      <div class="tick-bl"></div><div class="tick-br"></div>
+      <div class="pipeline">
+        <div class="pipe-node">
+          <div class="kind">Source</div>
+          <div class="label">Kaggle CSV</div>
+          <div class="sub">284,807 rows</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node">
+          <div class="kind">Script</div>
+          <div class="label">load_data.py</div>
+          <div class="sub">Faker synth + pandas chunks</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node">
+          <div class="kind">Storage</div>
+          <div class="label">Postgres tables</div>
+          <div class="sub">transactions + features</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node">
+          <div class="kind">View</div>
+          <div class="label">detection views</div>
+          <div class="sub">computed per query</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node">
+          <div class="kind">Output</div>
+          <div class="label">query results</div>
+          <div class="sub">psql / dashboard</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <span class="section-num">5</span>
+      <h2>File reference</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="ref">
+        <thead>
+          <tr><th>File</th><th>Layer</th><th>Role</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>docker-compose.yml</code></td><td>1 · Infra</td><td>Defines the <code>postgres:16</code> container and its persistent volume.</td></tr>
+          <tr><td><code>app/models.py</code></td><td>2 · Schema</td><td>SQLAlchemy models — the in-code source of truth for table shape.</td></tr>
+          <tr><td><code>alembic/versions/*.py</code></td><td>2 · Schema</td><td>The applied, ordered history of every schema change.</td></tr>
+          <tr><td><code>app/db.py</code></td><td>3 · Data access</td><td>Engine + <code>SessionLocal</code> factory, shared by every script.</td></tr>
+          <tr><td><code>app/config.py</code></td><td>3 · Data access</td><td>Reads <code>DATABASE_URL</code> from the environment / <code>.env</code>.</td></tr>
+          <tr><td><code>scripts/load_data.py</code></td><td>4 · Pipeline</td><td>Synthesizes entities, bulk-loads transactions from CSV.</td></tr>
+          <tr><td><code>scripts/download_dataset.py</code></td><td>4 · Pipeline</td><td>Pulls the real dataset from Kaggle.</td></tr>
+          <tr><td><code>sql/detection_views.sql</code></td><td>5 · Detection</td><td>The views themselves — source of truth, applied via migration.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <span class="section-num">6</span>
+      <h2>Alembic command reference</h2>
+    </div>
+    <div class="cmd-list">
+      <div class="cmd"><code>alembic revision --autogenerate -m "…"</code><span class="what">Diff models against the live DB, draft a new migration file.</span></div>
+      <div class="cmd"><code>alembic revision -m "…"</code><span class="what">Create an empty migration to hand-write — used for the detection views.</span></div>
+      <div class="cmd"><code>alembic upgrade head</code><span class="what">Apply every migration after the DB's current position, up to the newest.</span></div>
+      <div class="cmd"><code>alembic downgrade -1</code><span class="what">Reverse the single most recent migration via its <code>downgrade()</code>.</span></div>
+      <div class="cmd"><code>alembic current</code><span class="what">Print the revision id the database is actually at right now.</span></div>
+      <div class="cmd"><code>alembic history</code><span class="what">List the full chain, in order, from base to head.</span></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>fraud-detection-db</span>
+    <span>see README.md and docs/VALIDATION.md for setup &amp; verification</span>
+  </footer>
+
+</div>
+</body>
+</html>
