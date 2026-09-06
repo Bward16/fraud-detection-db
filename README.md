@@ -79,9 +79,14 @@ functions:
   the trailing 1 hour, via `RANGE BETWEEN INTERVAL '1 hour' PRECEDING AND
   CURRENT ROW` (a true time-based window, not row-count based).
 - **`v_amount_anomalies`** — each transaction's amount as a z-score
-  against that card's own trailing average/stddev, via `ROWS BETWEEN
-  UNBOUNDED PRECEDING AND 1 PRECEDING` — deliberately excludes the current
-  row so a transaction can't inflate its own baseline (leakage-safe).
+  against that card's own trailing average/stddev, via `RANGE BETWEEN
+  UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE GROUP` — the baseline covers
+  only strictly earlier timestamps, so a transaction can't inflate its own
+  baseline (leakage-safe). `EXCLUDE GROUP` rather than `ROWS ... AND 1
+  PRECEDING` because a positional frame gives tied `occurred_at` rows
+  different baselines depending on an order the query never defines; a
+  value-based frame treats tied rows as one peer group and excludes all of
+  them. See `tests/test_amount_baseline_window.py`.
 - **`v_flagged_transactions`** — combines both into a single rule: flag if
   `txn_count_trailing_1h >= 5` (card-testing pattern) or `amount_zscore >
   3` (statistical outlier for that card).

@@ -134,10 +134,34 @@ docker compose exec db psql -U fraud -d fraud_detection_test \
 ```
 
 Check for, specifically:
-- `amount_zscore` is `NULL` for each card's first transaction (no prior
-  history to compare against — this is the leakage-safe behavior
-  `ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING` is supposed to
-  produce, not a bug).
+- `amount_zscore` is `NULL` for each card's **first two** transactions, not
+  just the first. This is expected, not a bug, and it has two distinct
+  causes:
+  - the first transaction has no earlier history at all, so
+    `trailing_avg_amount` is `NULL` — the leakage-safe behaviour
+    `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE GROUP` is
+    supposed to produce;
+  - the second has a one-row baseline, and `stddev_samp` of a single value
+    is `NULL` by definition, so there is no spread to measure against.
+
+  On the shipped dataset that is 4,480 + 4,480 `NULL`s for 4,480 cards, plus
+  29 more where a card's whole trailing history has the same amount
+  (`trailing_stddev_amount = 0`), giving 8,989 in total. If you see a
+  different split, something has changed:
+
+  ```bash
+  docker compose exec db psql -U fraud -d fraud_detection -c "
+  SELECT
+    count(*) FILTER (WHERE trailing_avg_amount IS NULL) AS no_history_at_all,
+    count(*) FILTER (WHERE trailing_avg_amount IS NOT NULL
+                       AND trailing_stddev_amount IS NULL) AS single_row_baseline,
+    count(*) FILTER (WHERE trailing_stddev_amount = 0) AS zero_variance_baseline
+  FROM v_amount_anomalies;"
+  ```
+- A card's transactions that share an `occurred_at` value all get the same
+  baseline. This is covered automatically by
+  `tests/test_amount_baseline_window.py`; run `pytest` rather than checking
+  it by hand.
 - `txn_count_trailing_1h` is always `>= 1` (a transaction always counts
   itself) and only increases for transactions close together in time for
   the *same* card.

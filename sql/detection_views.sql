@@ -8,10 +8,20 @@
 -- (only look at a card's *past* transactions, never future ones):
 --   1. RANGE BETWEEN INTERVAL '1 hour' PRECEDING AND CURRENT ROW
 --      -> a true time-based rolling window (not row-count based).
---   2. ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
---      -> "all prior transactions for this card", excluding the
---         current row itself, so today's outlier can't inflate its
---         own baseline.
+--   2. RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE GROUP
+--      -> "all transactions for this card at a strictly earlier
+--         timestamp", so today's outlier can't inflate its own
+--         baseline.
+--
+-- Both frames are RANGE rather than ROWS, which matters when a card has
+-- two transactions sharing an occurred_at value. RANGE is defined by the
+-- ORDER BY *value*, so tied rows form one peer group and every peer sees
+-- an identical frame. A ROWS frame is defined by position instead, and
+-- position among tied rows is not determined by the query, so
+-- "ROWS ... AND 1 PRECEDING" would include or exclude a tied sibling
+-- arbitrarily and could return different numbers for the same data.
+-- EXCLUDE GROUP drops the current row *and* its peers, which is what
+-- "strictly before this transaction" has to mean when timestamps tie.
 
 -- 1. Rolling transaction velocity per card: how many transactions,
 --    and how much money, has this card moved in the trailing hour as
@@ -32,7 +42,7 @@ WINDOW w AS (
 
 -- 2. Amount anomalies: how far is this transaction's amount from the
 --    card's own historical average, in standard deviations? Computed
---    only from transactions strictly before this one, so a card's
+--    only from transactions at strictly earlier timestamps, so a card's
 --    first few transactions simply won't qualify (NULL stddev) rather
 --    than falsely flagging against an empty/tiny baseline.
 CREATE OR REPLACE VIEW v_amount_anomalies AS
@@ -58,7 +68,8 @@ FROM (
     FROM transactions
     WINDOW w AS (
         PARTITION BY card_id ORDER BY occurred_at
-        ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+        RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        EXCLUDE GROUP
     )
 ) card_amount_stats;
 

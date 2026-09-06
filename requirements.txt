@@ -5,3 +5,4 @@ python-dotenv>=1.0
 faker>=24.0
 pandas>=2.0
 kagglehub>=0.3
+pytest>=8.0
