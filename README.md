@@ -179,3 +179,10 @@ any of it.
 - Detection thresholds (`>= 5` transactions/hour, `> 3` stddev) are
   illustrative, not tuned against this dataset's actual fraud
   distribution.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
+
+Releases up to and including commit `847d040` were published under the MIT
+license and remain available under those terms.
