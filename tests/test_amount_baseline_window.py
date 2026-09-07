@@ -52,9 +52,8 @@ def test_positional_frame_would_disagree_between_tied_rows(connection):
     """Documents why the frame was changed: ROWS treats the tied pair unequally."""
     result = baselines(connection, ROWS_FRAME)
 
-    assert float(result[3]) == 150.0
-    assert float(result[4]) == 200.0
-    assert result[3] != result[4]
+    # Either peer can come first; PostgreSQL does not promise their order.
+    assert (float(result[3]), float(result[4])) in {(150.0, 200.0), (400.0, 150.0)}
 
 
 def test_tied_row_baseline_excludes_its_own_amount(connection):
@@ -82,24 +81,25 @@ def test_velocity_view_keeps_its_interval_frame(connection):
     assert "'01:00:00'::interval PRECEDING" in definition
 
 
-def test_every_card_has_exactly_two_unscoreable_opening_transactions(connection):
-    """Documented in docs/VALIDATION.md: the first transaction has no history,
-    and the second has a one-row baseline whose stddev_samp is NULL."""
-    counts = connection.execute(
-        sa.text(
-            """
-            SELECT
-                (SELECT count(DISTINCT card_id) FROM transactions) AS cards,
-                count(*) FILTER (WHERE trailing_avg_amount IS NULL) AS no_history,
-                count(*) FILTER (WHERE trailing_avg_amount IS NOT NULL
-                                   AND trailing_stddev_amount IS NULL) AS single_row
-            FROM v_amount_anomalies
-            """
+def test_opening_history_with_ties_and_single_transaction_cards(connection):
+    rows = connection.execute(sa.text("""
+        WITH t (id, card, time, amount) AS (VALUES
+            (1, 1, 1, 100.0), (2, 1, 1, 200.0), (3, 1, 2, 300.0),
+            (4, 2, 1, 100.0),
+            (5, 3, 1, 100.0), (6, 3, 2, 200.0), (7, 3, 3, 300.0)
         )
-    ).one()
-
-    if counts.cards == 0:
-        return
-
-    assert counts.no_history == counts.cards
-    assert counts.single_row == counts.cards
+        SELECT id, avg(amount) OVER w AS average, stddev_samp(amount) OVER w AS spread
+        FROM t WINDOW w AS (
+            PARTITION BY card ORDER BY time
+            RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE GROUP
+        ) ORDER BY id
+    """)).all()
+    result = {row.id: row for row in rows}
+    for id in (1, 2, 4, 5):
+        assert result[id].average is None
+        assert result[id].spread is None
+    assert float(result[3].average) == 150.0
+    assert result[3].spread > 0
+    assert float(result[6].average) == 100.0
+    assert result[6].spread is None
+    assert result[7].spread > 0

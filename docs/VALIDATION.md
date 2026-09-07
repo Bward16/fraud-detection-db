@@ -134,8 +134,7 @@ docker compose exec db psql -U fraud -d fraud_detection_test \
 ```
 
 Check for, specifically:
-- `amount_zscore` is `NULL` for each card's **first two** transactions, not
-  just the first. This is expected, not a bug, and it has two distinct
+- `amount_zscore` is `NULL` for each card's **first two** transactions when its opening timestamps are distinct. Tied opening timestamps can change the number of rows without enough history. This is expected, not a bug, and it has two distinct
   causes:
   - the first transaction has no earlier history at all, so
     `trailing_avg_amount` is `NULL` — the leakage-safe behaviour
@@ -144,7 +143,7 @@ Check for, specifically:
   - the second has a one-row baseline, and `stddev_samp` of a single value
     is `NULL` by definition, so there is no spread to measure against.
 
-  On the shipped dataset that is 4,480 + 4,480 `NULL`s for 4,480 cards, plus
+  On the previously measured dataset (whose opening timestamps were distinct), that was 4,480 + 4,480 `NULL`s for 4,480 cards, plus
   29 more where a card's whole trailing history has the same amount
   (`trailing_stddev_amount = 0`), giving 8,989 in total. If you see a
   different split, something has changed:
